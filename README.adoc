@@ -9,6 +9,10 @@ assembly: OCS, PAL, 320×256, 16 colours, interleaved bitplanes.
 It builds to a bootable floppy image and runs in FS-UAE on Linux, with
 source-level debugging from Neovim.
 
+For how the screen is updated each frame and what `DrawImage` does, see the
+interactive explainer
+https://claude.ai/artifact/G4zkTn1fy8RVc2bS6WNEuJ[How amiga-3d draws the screen].
+
 toc::[]
 
 == Project layout
