@@ -5,7 +5,7 @@
   "sourceRoot": ".",
   "vasm": {
     "provideDiagnostics": true,
-    "binPath": "/home/njd/github.com/nj-designs/amiga-3d/vasm/vasmm68k_mot",
+    "binPath": "vasm/vasmm68k_mot",
     "args": ["-Fhunkexe", "-kick1hunks", "-nosym"],
     "exclude": ["*.i"]
   }
