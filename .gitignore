@@ -1,2 +1,3 @@
-roms/
-amiga/iso
+amiga/roms/
+out/
+.venv/
