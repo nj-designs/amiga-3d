@@ -27,7 +27,7 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all debug run list clean tools
+.PHONY: all debug run list sections clean tools
 
 all: $(ADF)
 
@@ -62,6 +62,11 @@ run: $(ADF)
 # Show what is on the floppy image
 list: $(ADF)
 	$(XDFTOOL) $(ADF) list
+
+# Show the executable's sections, their memory type and sizes
+sections: $(EXE) | $(XDFTOOL)
+	@$(VENV)/bin/python3 tools/sections.py $(EXE) -- \
+		$(VASM) $(VASMFLAGS) -o /dev/null $(SRC)
 
 clean:
 	rm -rf $(OUT)

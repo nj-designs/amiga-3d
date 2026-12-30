@@ -18,6 +18,7 @@ toc::[]
 | Path | What it is
 
 | `src/main.s` | The game source.
+| `tools/` | Build helpers (`sections.py` for `make sections`).
 | `amiga/disk1/` | Files copied to the root of the boot floppy (`s/startup-sequence` runs `iso`).
 | `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
 | `vasm/` | The vasm assembler (`vasmm68k_mot`), vlink and vobjdump, with their manuals.
@@ -59,6 +60,7 @@ For debugging you also need:
 | `make` | Assembles `src/main.s` to `out/iso` and builds the bootable floppy `out/disk1.adf`.
 | `make run` | Builds if needed, then starts FS-UAE with `iso.fs-uae`.
 | `make list` | Lists the files on `out/disk1.adf`.
+| `make sections` | Shows each section of `out/iso`: hunk type, chip or any memory, and size, with chip and any memory totals.
 | `make debug` | Builds a debug floppy, `out/debug/disk1.adf` (see <<Debugging>>).
 | `make clean` | Deletes `out/`.
 | `make tools` | Creates `.venv/` with amitools. Not normally needed; the first build does it.
