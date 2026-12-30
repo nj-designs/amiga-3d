@@ -3,6 +3,8 @@
 
 VASM      := vasm/vasmm68k_mot
 VASMFLAGS := -Fhunkexe -kick1hunks -nosym
+# Debug build: keep symbols and add SAS/C line debug hunks for uae-dap
+VASMFLAGS_DEBUG := -Fhunkexe -kick1hunks -linedebug
 
 # xdftool (amitools) writes the floppy image; it lives in a local venv
 VENV    := .venv
@@ -10,9 +12,12 @@ XDFTOOL := $(VENV)/bin/xdftool
 
 SRC := src/main.s
 OUT := out
+DBG := $(OUT)/debug
 # disk1/s/startup-sequence runs "iso" from the root of the boot disk
-EXE := $(OUT)/iso
-ADF := $(OUT)/disk1.adf
+EXE     := $(OUT)/iso
+ADF     := $(OUT)/disk1.adf
+DBG_EXE := $(DBG)/iso
+DBG_ADF := $(DBG)/disk1.adf
 
 # Everything in amiga/disk1 is copied to the root of the disk
 DISK1_DIR   := amiga/disk1
@@ -22,21 +27,28 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all run list clean tools
+.PHONY: all debug run list clean tools
 
 all: $(ADF)
 
-$(OUT):
+# Debug disk for uae-dap / nvim-dap
+debug: $(DBG_ADF)
+
+$(OUT) $(DBG):
 	mkdir -p $@
 
 $(EXE): $(SRC) | $(OUT)
 	$(VASM) $(VASMFLAGS) -o $@ $<
 
-$(ADF): $(EXE) $(DISK1_FILES) | $(XDFTOOL)
+$(DBG_EXE): $(SRC) | $(DBG)
+	$(VASM) $(VASMFLAGS_DEBUG) -o $@ $<
+
+# out/disk1.adf from out/iso, out/debug/disk1.adf from out/debug/iso
+%/disk1.adf: %/iso $(DISK1_FILES) | $(XDFTOOL)
 	rm -f $@
 	$(XDFTOOL) $@ format disk1 + boot install \
 		$(foreach f,$(DISK1_TOP),+ write $(f)) \
-		+ write $(EXE)
+		+ write $<
 
 tools: $(XDFTOOL)
 

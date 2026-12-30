@@ -1,0 +1,194 @@
+= amiga-3d
+:toc: macro
+:toclevels: 2
+:source-highlighter: rouge
+
+A Filmation-style isometric engine for the Amiga 500, written in 68000
+assembly: OCS, PAL, 320×256, 16 colours, interleaved bitplanes.
+
+It builds to a bootable floppy image and runs in FS-UAE on Linux, with
+source-level debugging from Neovim.
+
+toc::[]
+
+== Project layout
+
+[cols="1,3"]
+|===
+| Path | What it is
+
+| `src/main.s` | The game source.
+| `amiga/disk1/` | Files copied to the root of the boot floppy (`s/startup-sequence` runs `iso`).
+| `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
+| `vasm/` | The vasm assembler (`vasmm68k_mot`), vlink and vobjdump, with their manuals.
+| `Makefile` | Build, run, list and debug targets.
+| `iso.fs-uae` | FS-UAE configuration for `make run`.
+| `.m68krc.json` | Settings for the m68k language server.
+| `.nvim.lua` | Project Neovim settings: filetype, symbol picker, debugger.
+| `out/` | Build output. Ignored by git.
+|===
+
+== Requirements
+
+* *Linux x86-64.*
+* *A Kickstart 1.3 ROM* at `amiga/roms/kick13.rom`. It is copyrighted, so it
+  is not included; use one you own (for example from Amiga Forever).
+* *GNU make* and *Python 3*. The first build creates a virtual environment in
+  `.venv/` and installs https://github.com/cnvogelg/amitools[amitools] into it
+  for `xdftool`, which writes the floppy image.
+* *FS-UAE* to run the game (`make run`).
+
+vasm is included in the repository, so there is nothing to install for it.
+
+For debugging you also need:
+
+* *Node.js*, then `npm i -g uae-dap`. uae-dap ships its own patched FS-UAE with
+  a GDB server; your system FS-UAE is not used for debugging.
+* *SDL2_ttf*, which that FS-UAE needs: `sudo apt install libsdl2-ttf-2.0-0`.
+* *Neovim* with https://github.com/mfussenegger/nvim-dap[nvim-dap] and
+  https://github.com/klen/nvim-config-local[nvim-config-local].
+
+== Building and running
+
+[cols="1,3"]
+|===
+| Command | What it does
+
+| `make` | Assembles `src/main.s` to `out/iso` and builds the bootable floppy `out/disk1.adf`.
+| `make run` | Builds if needed, then starts FS-UAE with `iso.fs-uae`.
+| `make list` | Lists the files on `out/disk1.adf`.
+| `make debug` | Builds a debug floppy, `out/debug/disk1.adf` (see <<Debugging>>).
+| `make clean` | Deletes `out/`.
+| `make tools` | Creates `.venv/` with amitools. Not normally needed; the first build does it.
+|===
+
+The floppy is an OFS disk named `disk1` with a boot block. It holds everything
+in `amiga/disk1/` plus the executable `iso`, which `s/startup-sequence` runs
+on boot.
+
+`make` rebuilds the disk when `src/main.s` or a file under `amiga/disk1/`
+changes. After *adding* a new file to `amiga/disk1/`, run `make -B` once,
+because the new file is older than the existing disk image.
+
+To look inside a disk image by hand:
+
+[source,sh]
+----
+.venv/bin/xdftool out/disk1.adf list
+.venv/bin/xdftool out/disk1.adf type s/startup-sequence
+.venv/bin/xdftool out/disk1.adf boot show
+----
+
+=== Controls
+
+* *Joystick (port 2):* moves. FS-UAE maps it to the keyboard, so use the
+  cursor keys, with Right Ctrl as fire. Fire jumps.
+* *Left mouse button:* quits.
+
+== Editing in Neovim
+
+=== Language server
+
+Install https://github.com/grahambates/m68k-lsp[m68k-lsp-server], for
+example through Mason, and enable it in your Neovim config under its
+lspconfig name, `m68k`:
+
+[source,lua]
+----
+vim.lsp.enable("m68k")
+----
+
+`.m68krc.json` configures it for this project: 68000 only, Amiga hardware
+symbols, and vasm diagnostics using the bundled `vasm/vasmm68k_mot` with the
+same flags as the release build.
+
+The `binPath` in `.m68krc.json` is relative, and the server resolves it from
+the directory Neovim was started in. *Start Neovim from the project root.*
+Started anywhere else, the server quietly falls back to its own
+WebAssembly copy of vasm.
+
+=== Project settings (`.nvim.lua`)
+
+nvim-config-local loads `.nvim.lua` when Neovim starts in the project root.
+It:
+
+* opens `.s`, `.i` and `.asm` files as `asm68k`, which the language server
+  needs;
+* maps `<leader>sf` in assembly buffers to a Telescope list of labels and
+  macros (the server reports labels as `field` and macros as `function`);
+* sets up the debugger and its keys (see below).
+
+IMPORTANT: config-local only runs a file whose exact contents you have
+trusted. After `.nvim.lua` changes, for example after a `git pull`, restart
+Neovim and trust it again with `:ConfigLocalTrust .nvim.lua`. Until you do,
+Neovim keeps using the old version or none at all.
+
+== Debugging
+
+Debugging is at source level: breakpoints on lines of `src/main.s`, stepping,
+and views of registers, symbols, memory and the custom chips. It uses
+https://github.com/grahambates/uae-dap[uae-dap] through nvim-dap.
+
+=== Starting a session
+
+. Open `src/main.s` in Neovim, started from the project root.
+. Optionally set breakpoints with `F9`.
+. Press `F5`.
+
+`F5` runs `make debug` first, then starts uae-dap's FS-UAE booting
+`out/debug/disk1.adf` on an A500 with Kickstart 1.3. The emulator window
+opens, the floppy boots, and execution pauses at the start of `Start` as soon
+as `iso` runs. Press `F5` again to continue to the next breakpoint.
+
+[cols="1,3"]
+|===
+| Key | Action
+
+| `F5` | Start a session, or continue
+| `Shift-F5` | Stop the session and the emulator
+| `F9` | Toggle a breakpoint on the current line
+| `F10` | Step over
+| `F11` | Step into
+| `<leader>dr` | Toggle the debug console (REPL)
+|===
+
+The keys exist only in assembly buffers. nvim-dap has no variables or
+registers window of its own; the REPL is the built-in view, and
+https://github.com/rcarriga/nvim-dap-ui[nvim-dap-ui] adds panels if you want
+them.
+
+=== The debug build
+
+`make debug` builds `out/debug/iso` without `-nosym` and with `-linedebug`,
+which adds the SAS/C-style line debug information uae-dap needs to map
+addresses back to source lines. It goes on its own floppy,
+`out/debug/disk1.adf`, so release builds (`out/iso`, about 4.5 KB) are not
+affected.
+
+=== Things to know
+
+* *Breakpoints go on instruction lines,* not on lines that only hold a label.
+  `Start:` holds no code; put the breakpoint on the `movem.l` below it, or
+  rely on the automatic stop at entry.
+* *The debugger waits for a program called `iso`.* uae-dap's FS-UAE only
+  starts serving the debugger when a program run under the name in
+  `remoteProgram` starts, compared with the command name exactly as
+  `startup-sequence` typed it. `.nvim.lua` sets `remoteProgram = "iso"`. If
+  you rename the executable or change how `startup-sequence` runs it, change
+  both together. uae-dap's default, `SYS:iso`, never matches.
+
+=== Troubleshooting
+
+`Debug adapter didn't respond` from Neovim, while the game runs without stopping::
+The debugger never caught `iso` starting. Check that Neovim is using the
+current `.nvim.lua` (restart and `:ConfigLocalTrust .nvim.lua`), and that
+`remoteProgram` matches the command in `amiga/disk1/s/startup-sequence`.
+
+`error while loading shared libraries: libSDL2_ttf-2.0.so.0`::
+Install SDL2_ttf: `sudo apt install libsdl2-ttf-2.0-0`.
+
+Anything else::
+Run `:lua require("dap").set_log_level("TRACE")` before `F5`, then read
+`~/.cache/nvim/dap.log`. The emulator's own log is
+`~/Documents/FS-UAE/Cache/Logs/fs-uae.log.txt`; its many
+`Not a valid drawable size for glViewport` lines are harmless.
