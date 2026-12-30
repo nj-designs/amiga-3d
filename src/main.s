@@ -13,30 +13,8 @@
 ; Keep all world coordinates even, so (x+y)/2 stays exact.
 ; ============================================================
 
-; --- custom chip registers (offsets from $dff000) ---
-DMACONR equ     $002
-VPOSR   equ     $004
-JOY1DAT equ     $00c
-INTENAR equ     $01c
-BLTCON0 equ     $040
-BLTCON1 equ     $042
-BLTAFWM equ     $044
-BLTALWM equ     $046
-BLTCPT  equ     $048
-BLTBPT  equ     $04c
-BLTAPT  equ     $050
-BLTDPT  equ     $054
-BLTSIZE equ     $058
-BLTCMOD equ     $060
-BLTBMOD equ     $062
-BLTAMOD equ     $064
-BLTDMOD equ     $066
-COP1LC  equ     $080
-COPJMP1 equ     $088
-DMACON  equ     $096
-INTENA  equ     $09a
-INTREQ  equ     $09c
-CIAAPRA equ     $bfe001
+        include "amiga-hw.i"
+
 
 ; --- screen ---
 ROWB    equ     40                              ; bytes per row of one bitplane
@@ -78,6 +56,7 @@ OBJ     macro
 ; Take over the machine, run the game, hand everything back
 ; ============================================================
         section code,code
+
 
 Start:
         movem.l d0-d7/a0-a6,-(sp)

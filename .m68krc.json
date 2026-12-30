@@ -6,7 +6,12 @@
   "vasm": {
     "provideDiagnostics": true,
     "binPath": "vasm/vasmm68k_mot",
-    "args": ["-Fhunkexe", "-kick1hunks", "-nosym"],
+    "args": ["-Fhunkexe", "-kick1hunks", "-nosym", "-Isrc"],
     "exclude": ["*.i"]
+  },
+  "format": {
+    "case": "lower",
+    "labelColon": "on",
+    "align": { "mnemonic": 8, "operands": 16, "comment": 48 }
   }
 }

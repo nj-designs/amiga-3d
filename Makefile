@@ -2,9 +2,9 @@
 # in FS-UAE.
 
 VASM      := vasm/vasmm68k_mot
-VASMFLAGS := -Fhunkexe -kick1hunks -nosym
+VASMFLAGS := -Fhunkexe -kick1hunks -nosym -Isrc
 # Debug build: keep symbols and add SAS/C line debug hunks for uae-dap
-VASMFLAGS_DEBUG := -Fhunkexe -kick1hunks -linedebug
+VASMFLAGS_DEBUG := -Fhunkexe -kick1hunks -linedebug -Isrc
 
 # xdftool (amitools) writes the floppy image and hunktool disassembles
 # (with machine68k); they live in a local venv
@@ -12,6 +12,7 @@ VENV    := .venv
 XDFTOOL := $(VENV)/bin/xdftool
 
 SRC := src/main.s
+INC := $(wildcard src/*.i)
 OUT := out
 DBG := $(OUT)/debug
 # disk1/s/startup-sequence runs "iso" from the root of the boot disk
@@ -38,10 +39,10 @@ debug: $(DBG_ADF)
 $(OUT) $(DBG):
 	mkdir -p $@
 
-$(EXE): $(SRC) | $(OUT)
+$(EXE): $(SRC) $(INC) | $(OUT)
 	$(VASM) $(VASMFLAGS) -o $@ $<
 
-$(DBG_EXE): $(SRC) | $(DBG)
+$(DBG_EXE): $(SRC) $(INC) | $(DBG)
 	$(VASM) $(VASMFLAGS_DEBUG) -o $@ $<
 
 # out/disk1.adf from out/iso, out/debug/disk1.adf from out/debug/iso
