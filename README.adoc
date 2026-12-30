@@ -45,7 +45,9 @@ For debugging you also need:
 * *Node.js*, then `npm i -g uae-dap`. uae-dap ships its own patched FS-UAE with
   a GDB server; your system FS-UAE is not used for debugging.
 * *SDL2_ttf*, which that FS-UAE needs: `sudo apt install libsdl2-ttf-2.0-0`.
-* *Neovim* with https://github.com/mfussenegger/nvim-dap[nvim-dap] and
+* *Neovim* with https://github.com/mfussenegger/nvim-dap[nvim-dap],
+  https://github.com/rcarriga/nvim-dap-ui[nvim-dap-ui] (which needs
+  https://github.com/nvim-neotest/nvim-nio[nvim-nio]) and
   https://github.com/klen/nvim-config-local[nvim-config-local].
 
 == Building and running
@@ -110,7 +112,16 @@ WebAssembly copy of vasm.
 === Project settings (`.nvim.lua`)
 
 nvim-config-local loads `.nvim.lua` when Neovim starts in the project root.
-It:
+Set it up with `lookup_parents = true`:
+
+[source,lua]
+----
+require("config-local").setup({ lookup_parents = true })
+----
+
+Without it, `nvim src/main.s` silently skips `.nvim.lua`: config-local looks
+in the directory of the file being opened (`src/`), not the one Neovim was
+started in. `.nvim.lua`:
 
 * opens `.s`, `.i` and `.asm` files as `asm68k`, which the language server
   needs;
@@ -152,10 +163,29 @@ as `iso` runs. Press `F5` again to continue to the next breakpoint.
 | `<leader>dr` | Toggle the debug console (REPL)
 |===
 
-The keys exist only in assembly buffers. nvim-dap has no variables or
-registers window of its own; the REPL is the built-in view, and
-https://github.com/rcarriga/nvim-dap-ui[nvim-dap-ui] adds panels if you want
-them.
+The keys exist only in assembly buffers.
+
+=== Panels
+
+With nvim-dap-ui, panels open when a session starts and close when it ends.
+Set it up in your Neovim config:
+
+[source,lua]
+----
+local dap, dapui = require("dap"), require("dapui")
+dapui.setup()
+dap.listeners.after.event_initialized["dapui"] = dapui.open
+dap.listeners.before.event_terminated["dapui"] = dapui.close
+dap.listeners.before.event_exited["dapui"] = dapui.close
+vim.keymap.set("n", "<leader>du", dapui.toggle, { desc = "Debug: toggle UI" })
+vim.keymap.set({ "n", "v" }, "<leader>de", dapui.eval, { desc = "Debug: evaluate expression" })
+----
+
+The scopes panel shows what uae-dap provides: *Registers* (`pc` and the data and address
+registers), *Symbols*, *Constants*, *Segments*, *Custom* (custom chip
+registers) and *Vectors*. Alongside it are the breakpoints, call stack,
+watches, REPL and console. `<leader>du` shows or hides the panels;
+`<leader>de` evaluates the expression under the cursor or the selection.
 
 === The debug build
 
@@ -178,6 +208,11 @@ affected.
   both together. uae-dap's default, `SYS:iso`, never matches.
 
 === Troubleshooting
+
+`F5` does nothing, or the file opens as `asm` rather than `asm68k`::
+`.nvim.lua` was not loaded. Set `lookup_parents = true` for config-local (see
+<<Project settings (`.nvim.lua`)>>), or start Neovim from the project root
+with no file and open it from there.
 
 `Debug adapter didn't respond` from Neovim, while the game runs without stopping::
 The debugger never caught `iso` starting. Check that Neovim is using the
