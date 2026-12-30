@@ -1,8 +1,8 @@
 ; ============================================================
-; iso.s - Filmation-style isometric engine for the Amiga 500
+; main.s - Filmation-style isometric engine for the Amiga 500
 ; 68000, OCS, PAL, 320x256, 16 colours, interleaved bitplanes
 ;
-; Build:  vasmm68k_mot -Fhunkexe -kick1hunks -nosym -o iso iso.s
+; Build:  make            (or: make run, to build and start FS-UAE)
 ; Run from the CLI/Shell.
 ;
 ; Joystick (port 2) moves, fire jumps, left mouse button quits.
