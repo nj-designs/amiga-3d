@@ -21,7 +21,8 @@ toc::[]
 |===
 | Path | What it is
 
-| `src/main.s` | The game source.
+| `src/main.s` | The game's main source file, where the program starts.
+| `src/*.s` | Further source files, each assembled separately and linked with `main.s`.
 | `src/amiga-hw.i` | Custom chip register offsets (from `$dff000`), included by `main.s`.
 | `tools/` | Build helpers (`sections.py` for `make sections`).
 | `amiga/disk1/` | Optional: files to copy to the root of the boot floppy. Create it when you need it.
@@ -63,10 +64,10 @@ For debugging you also need:
 |===
 | Command | What it does
 
-| `make` | Assembles `src/main.s` to `out/iso` and builds the bootable floppy `out/disk1.adf`.
+| `make` | Assembles each `src/*.s` to an object in `out/obj/`, links them into `out/iso` and builds the bootable floppy `out/disk1.adf`.
 | `make run` | Builds if needed, then starts FS-UAE with `iso.fs-uae`.
 | `make list` | Lists the files on `out/disk1.adf`.
-| `make sections` | Shows each section of `out/iso`: hunk type, chip or any memory, and size, with chip and any memory totals.
+| `make sections` | Shows each section of `out/iso`: hunk type, chip or any memory, size and how much each source file adds, with chip and any memory totals.
 | `make disasm` | Disassembles the code, with labels and relocations. Pipe it into `less`: `make -s disasm \| less`.
 | `make debug` | Builds a debug floppy, `out/debug/disk1.adf` (see <<Debugging>>).
 | `make exe-name` | Prints the executable's name, `EXE_NAME`.
@@ -86,16 +87,9 @@ game, change `EXE_NAME`; the debugger in `.nvim.lua` asks the Makefile for it
 `make EXE_NAME=game`. Don't add your own `amiga/disk1/s/startup-sequence`: it
 would clash with the generated one.
 
-vasm runs with `-Isrc`, so includes are written without a path
-(`include "amiga-hw.i"`). Put new include files in `src/` with a `.i`
-extension: the Makefile then rebuilds when they change, Neovim gives them the
-`asm68k` filetype, and the language server skips them for diagnostics
-(`exclude` in `.m68krc.json`), because an include may not assemble on its
-own. Errors in an include are still reported when `main.s` is assembled,
-for example by `make`.
-
-`make` rebuilds the disk when `src/main.s`, an include file `src/*.i` or a
-file under `amiga/disk1/` changes. After *adding* a new file to
+`make` rebuilds the disk when a `src/*.s` file, an include file `src/*.i` or
+a file under `amiga/disk1/` changes. After adding a new `.s` file, run
+`make` as usual: the Makefile picks it up. After *adding* a new file to
 `amiga/disk1/`, run `make -B` once, because the new file is older than the
 existing disk image.
 
@@ -107,6 +101,50 @@ To look inside a disk image by hand:
 .venv/bin/xdftool out/disk1.adf type s/startup-sequence
 .venv/bin/xdftool out/disk1.adf boot show
 ----
+
+=== Source files
+
+Every `src/*.s` file is assembled on its own by vasm into an object file
+(`-Fhunk`), and vlink links the objects into the executable. `main.s` is
+always linked first, because the program starts at the first code section.
+Sections with the same name, such as `code` or `chipdata`, are merged across
+files. Linking also writes a map, `out/iso.map`, showing where each file's
+sections ended up.
+
+A symbol is private to its file unless it is shared. Export it with `xdef`
+in the file that defines it, and import it with `xref` in the files that use
+it:
+
+[source,asm]
+----
+; draw.s
+        xdef    DrawImage
+        section code,code
+DrawImage:
+        ...
+
+; main.s
+        xref    DrawImage
+        ...
+        bsr     DrawImage
+----
+
+vasm runs with `-x`, so using a symbol that is neither defined nor imported
+with `xref` is an error when that file is assembled, not later when linking.
+Constants (`equ`) and macros can't be shared this way: put them in an
+include file instead.
+
+Both tools run with Kickstart 1.x compatibility (`-kick1hunks` for vasm,
+`-kick1` for vlink).
+
+vasm runs with `-Isrc`, so includes are written without a path
+(`include "amiga-hw.i"`). Put new include files in `src/` with a `.i`
+extension: the Makefile then rebuilds when they change, Neovim gives them the
+`asm68k` filetype, and the language server skips them for diagnostics
+(`exclude` in `.m68krc.json`), because an include may not assemble on its
+own. Errors in an include are still reported when a source that includes
+it is assembled, for example by `make`. Each object depends on every include
+file, so changing one reassembles all the sources.
 
 === Controls
 
@@ -129,7 +167,7 @@ vim.lsp.enable("m68k")
 
 `.m68krc.json` configures it for this project: 68000 only, Amiga hardware
 symbols, and vasm diagnostics using the bundled `vasm/vasmm68k_mot` with the
-same flags as the release build, including `-Isrc`. Its `format` block sets
+same flags as the release objects, including `-Fhunk`, `-x` and `-Isrc`. Its `format` block sets
 the formatter's style to match the source: lower case, colons on labels,
 and mnemonic, operand and comment columns at 8, 16 and 48, so formatting
 through the language server (for example conform.nvim on save) leaves the
@@ -220,9 +258,10 @@ watches, REPL and console. `<leader>du` shows or hides the panels;
 
 === The debug build
 
-`make debug` builds `out/debug/iso` without `-nosym` and with `-linedebug`,
-which adds the SAS/C-style line debug information uae-dap needs to map
-addresses back to source lines. It goes on its own floppy,
+`make debug` assembles to `out/debug/obj/` without `-nosym` and with
+`-linedebug`, and links without vlink's `-s` (strip symbols), so
+`out/debug/iso` keeps labels and the SAS/C-style line debug information
+uae-dap needs to map addresses back to source lines in every file. It goes on its own floppy,
 `out/debug/disk1.adf`, so release builds (`out/iso`, about 4.5 KB) are not
 affected.
 

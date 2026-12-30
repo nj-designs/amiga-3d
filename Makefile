@@ -4,20 +4,32 @@
 # Name of the executable on the disk; s/startup-sequence is generated to run it
 EXE_NAME := iso
 
+# Each src/*.s is assembled to an object, then vlink links the objects into
+# the executable. Share symbols between files with xdef (export) and xref
+# (import); -x makes any other undefined symbol an error at assembly time.
+# -kick1hunks and -kick1 keep the output loadable by Kickstart 1.3.
 VASM      := vasm/vasmm68k_mot
-VASMFLAGS := -Fhunkexe -kick1hunks -nosym -Isrc
+VASMFLAGS := -Fhunk -kick1hunks -x -nosym -Isrc
 # Debug build: keep symbols and add SAS/C line debug hunks for uae-dap
-VASMFLAGS_DEBUG := -Fhunkexe -kick1hunks -linedebug -Isrc
+VASMFLAGS_DEBUG := -Fhunk -kick1hunks -x -linedebug -Isrc
+
+VLINK      := vasm/vlink
+VLINKFLAGS := -bamigahunk -kick1 -s
+VLINKFLAGS_DEBUG := -bamigahunk -kick1
 
 # xdftool (amitools) writes the floppy image and hunktool disassembles
 # (with machine68k); they live in a local venv
 VENV    := .venv
 XDFTOOL := $(VENV)/bin/xdftool
 
-SRC := src/main.s
-INC := $(wildcard src/*.i)
+# main.s comes first: the program starts at the first code section linked
+MAIN := src/main.s
+SRC  := $(MAIN) $(filter-out $(MAIN),$(wildcard src/*.s))
+INC  := $(wildcard src/*.i)
 OUT := out
 DBG := $(OUT)/debug
+OBJ     := $(SRC:src/%.s=$(OUT)/obj/%.o)
+DBG_OBJ := $(SRC:src/%.s=$(DBG)/obj/%.o)
 EXE     := $(OUT)/$(EXE_NAME)
 ADF     := $(OUT)/disk1.adf
 DBG_EXE := $(DBG)/$(EXE_NAME)
@@ -40,14 +52,22 @@ all: $(ADF)
 # Debug disk for uae-dap / nvim-dap
 debug: $(DBG_ADF)
 
-$(OUT) $(DBG) $(dir $(STARTUP)):
+$(OUT) $(DBG) $(OUT)/obj $(DBG)/obj $(dir $(STARTUP)):
 	mkdir -p $@
 
-$(EXE): $(SRC) $(INC) | $(OUT)
-	$(VASM) $(VASMFLAGS) -o $@ $<
+# Every object depends on every include file: simple, and assembly is quick
+$(OUT)/obj/%.o: src/%.s $(INC) | $(OUT)/obj
+	$(VASM) $(VASMFLAGS) -quiet -o $@ $<
 
-$(DBG_EXE): $(SRC) $(INC) | $(DBG)
-	$(VASM) $(VASMFLAGS_DEBUG) -o $@ $<
+$(DBG)/obj/%.o: src/%.s $(INC) | $(DBG)/obj
+	$(VASM) $(VASMFLAGS_DEBUG) -quiet -o $@ $<
+
+# Linking also writes a map of the sections, which make sections reads
+$(EXE): $(OBJ)
+	$(VLINK) $(VLINKFLAGS) -M$@.map -o $@ $^
+
+$(DBG_EXE): $(DBG_OBJ)
+	$(VLINK) $(VLINKFLAGS_DEBUG) -M$@.map -o $@ $^
 
 # The startup-sequence runs the executable from the root of the disk. It is
 # rewritten only when EXE_NAME changes, so the disks are not rebuilt for nothing
@@ -81,8 +101,7 @@ list: $(ADF)
 
 # Show the executable's sections, their memory type and sizes
 sections: $(EXE) | $(XDFTOOL)
-	@$(VENV)/bin/python3 tools/sections.py $(EXE) -- \
-		$(VASM) $(VASMFLAGS) -o /dev/null $(SRC)
+	@$(VENV)/bin/python3 tools/sections.py $(EXE) $(EXE).map
 
 # Disassemble the code. Uses the debug build, which has the same code as
 # out/iso but keeps the labels. Pipe it into less: make -s disasm | less

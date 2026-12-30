@@ -6,7 +6,7 @@
   "vasm": {
     "provideDiagnostics": true,
     "binPath": "vasm/vasmm68k_mot",
-    "args": ["-Fhunkexe", "-kick1hunks", "-nosym", "-Isrc"],
+    "args": ["-Fhunk", "-kick1hunks", "-x", "-nosym", "-Isrc"],
     "exclude": ["*.i"]
   },
   "format": {
