@@ -1,0 +1,5 @@
+[config]
+amiga_model = A500
+kickstart_file = ./roms/kick13.rom
+hard_drive_0 = ./amiga
+joystick_port_1 = keyboard

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/m68k-lsp-server@0/m68krc.schema.json",
+  "processors": ["mc68000"],
+  "platform": "amiga",
+  "sourceRoot": ".",
+  "vasm": {
+    "provideDiagnostics": true,
+    "binPath": "/home/njd/github.com/nj-designs/amiga-3d/vasm/vasmm68k_mot",
+    "args": ["-Fhunkexe", "-kick1hunks", "-nosym"],
+    "exclude": ["*.i"]
+  }
+}
