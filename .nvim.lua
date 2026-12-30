@@ -44,6 +44,10 @@ if ok_dap then
 end
 
 local function m68k_buffer(buf)
+	-- Neovim has no ftplugin for asm68k (asm.vim sets this for "asm"), so gcc
+	-- would find commentstring empty
+	vim.bo[buf].commentstring = "; %s"
+
 	-- m68k-lsp-server reports labels as "field" and macros as "function"
 	vim.keymap.set("n", "<leader>sf", function()
 		require("telescope.builtin").lsp_document_symbols({ symbols = { "function", "field" } })
