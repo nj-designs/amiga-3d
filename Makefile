@@ -22,7 +22,7 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all run clean tools
+.PHONY: all run list clean tools
 
 all: $(ADF)
 
@@ -46,6 +46,10 @@ $(XDFTOOL):
 
 run: $(ADF)
 	$(FSUAE) $(FSUAE_CFG)
+
+# Show what is on the floppy image
+list: $(ADF)
+	$(XDFTOOL) $(ADF) list
 
 clean:
 	rm -rf $(OUT)
