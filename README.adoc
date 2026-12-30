@@ -24,7 +24,7 @@ toc::[]
 | `src/main.s` | The game source.
 | `src/amiga-hw.i` | Custom chip register offsets (from `$dff000`), included by `main.s`.
 | `tools/` | Build helpers (`sections.py` for `make sections`).
-| `amiga/disk1/` | Files copied to the root of the boot floppy (`s/startup-sequence` runs `iso`).
+| `amiga/disk1/` | Optional: files to copy to the root of the boot floppy. Create it when you need it.
 | `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
 | `vasm/` | The vasm assembler (`vasmm68k_mot`), vlink and vobjdump, with their manuals.
 | `Makefile` | Build, run, list and debug targets.
@@ -69,13 +69,22 @@ For debugging you also need:
 | `make sections` | Shows each section of `out/iso`: hunk type, chip or any memory, and size, with chip and any memory totals.
 | `make disasm` | Disassembles the code, with labels and relocations. Pipe it into `less`: `make -s disasm \| less`.
 | `make debug` | Builds a debug floppy, `out/debug/disk1.adf` (see <<Debugging>>).
+| `make exe-name` | Prints the executable's name, `EXE_NAME`.
 | `make clean` | Deletes `out/`.
 | `make tools` | Creates `.venv/` with amitools. Not normally needed; the first build does it.
 |===
 
-The floppy is an OFS disk named `disk1` with a boot block. It holds everything
-in `amiga/disk1/` plus the executable `iso`, which `s/startup-sequence` runs
-on boot.
+The floppy is an OFS disk named `disk1` with a boot block. It holds the
+executable, everything in `amiga/disk1/` if that folder exists, and an
+`s/startup-sequence` that runs the executable on boot.
+
+The executable is called `iso`, set by `EXE_NAME` at the top of the
+`Makefile`. `make` generates the startup-sequence from it, as
+`out/disk1/s/startup-sequence`, so the name lives in one place. To rename the
+game, change `EXE_NAME`; the debugger in `.nvim.lua` asks the Makefile for it
+(`make exe-name`). You can also try another name for one build:
+`make EXE_NAME=game`. Don't add your own `amiga/disk1/s/startup-sequence`: it
+would clash with the generated one.
 
 vasm runs with `-Isrc`, so includes are written without a path
 (`include "amiga-hw.i"`). Put new include files in `src/` with a `.i`
@@ -222,12 +231,13 @@ affected.
 * *Breakpoints go on instruction lines,* not on lines that only hold a label.
   `Start:` holds no code; put the breakpoint on the `movem.l` below it, or
   rely on the automatic stop at entry.
-* *The debugger waits for a program called `iso`.* uae-dap's FS-UAE only
-  starts serving the debugger when a program run under the name in
+* *The debugger waits for a program called `EXE_NAME`.* uae-dap's FS-UAE
+  only starts serving the debugger when a program run under the name in
   `remoteProgram` starts, compared with the command name exactly as
-  `startup-sequence` typed it. `.nvim.lua` sets `remoteProgram = "iso"`. If
-  you rename the executable or change how `startup-sequence` runs it, change
-  both together. uae-dap's default, `SYS:iso`, never matches.
+  `startup-sequence` typed it. `.nvim.lua` sets `remoteProgram` to
+  `EXE_NAME`, read from the Makefile with `make exe-name`, which is what the
+  generated startup-sequence types. uae-dap's default, `SYS:` followed by the
+  name, never matches.
 
 === Troubleshooting
 
@@ -237,9 +247,10 @@ affected.
 with no file and open it from there.
 
 `Debug adapter didn't respond` from Neovim, while the game runs without stopping::
-The debugger never caught `iso` starting. Check that Neovim is using the
+The debugger never caught the game starting. Check that Neovim is using the
 current `.nvim.lua` (restart and `:ConfigLocalTrust .nvim.lua`), and that
-`remoteProgram` matches the command in `amiga/disk1/s/startup-sequence`.
+`make exe-name` prints the command in the disk's startup-sequence
+(`.venv/bin/xdftool out/debug/disk1.adf type s/startup-sequence`).
 
 `error while loading shared libraries: libSDL2_ttf-2.0.so.0`::
 Install SDL2_ttf: `sudo apt install libsdl2-ttf-2.0-0`.

@@ -5,6 +5,16 @@ vim.filetype.add({ extension = { s = "asm68k", i = "asm68k", asm = "asm68k" } })
 -- the project root, so the working directory is the project.
 local root = vim.fn.getcwd()
 local ok_dap, dap = pcall(require, "dap")
+
+-- The executable's name, from EXE_NAME in the Makefile
+local function exe_name()
+	local out = vim.fn.system({ "make", "-s", "--no-print-directory", "-C", root, "exe-name" })
+	if vim.v.shell_error ~= 0 then
+		return nil
+	end
+	return vim.trim(out)
+end
+
 if ok_dap then
 	dap.adapters.asm68k = {
 		type = "executable",
@@ -13,7 +23,7 @@ if ok_dap then
 	}
 	dap.configurations.asm68k = {
 		{
-			name = "Debug iso (floppy, A500)",
+			name = "Debug (floppy, A500)",
 			type = "asm68k",
 			request = "launch",
 			-- build out/debug (line debug info) before every launch
@@ -23,12 +33,15 @@ if ok_dap then
 					vim.notify(out, vim.log.levels.ERROR)
 					return dap.ABORT
 				end
-				return root .. "/out/debug/iso"
+				return root .. "/out/debug/" .. exe_name()
 			end,
 			-- the GDB server waits until a program run under this name starts
-			-- (cli_CommandName), so it must match what startup-sequence types;
-			-- uae-dap's default "SYS:iso" never matches and the session hangs
-			remoteProgram = "iso",
+			-- (cli_CommandName), so it must match what startup-sequence types:
+			-- EXE_NAME. uae-dap's default, "SYS:" .. program name, never matches
+			-- and the session hangs
+			remoteProgram = function()
+				return exe_name()
+			end,
 			stopOnEntry = true,
 			emulatorType = "fs-uae",
 			-- passing an .adf stops uae-dap mounting a hard drive
