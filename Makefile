@@ -6,7 +6,8 @@ VASMFLAGS := -Fhunkexe -kick1hunks -nosym
 # Debug build: keep symbols and add SAS/C line debug hunks for uae-dap
 VASMFLAGS_DEBUG := -Fhunkexe -kick1hunks -linedebug
 
-# xdftool (amitools) writes the floppy image; it lives in a local venv
+# xdftool (amitools) writes the floppy image and hunktool disassembles
+# (with machine68k); they live in a local venv
 VENV    := .venv
 XDFTOOL := $(VENV)/bin/xdftool
 
@@ -27,7 +28,7 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all debug run list sections clean tools
+.PHONY: all debug run list sections disasm clean tools
 
 all: $(ADF)
 
@@ -54,7 +55,7 @@ tools: $(XDFTOOL)
 
 $(XDFTOOL):
 	python3 -m venv $(VENV)
-	$(VENV)/bin/pip install amitools
+	$(VENV)/bin/pip install amitools machine68k
 
 run: $(ADF)
 	$(FSUAE) $(FSUAE_CFG)
@@ -67,6 +68,11 @@ list: $(ADF)
 sections: $(EXE) | $(XDFTOOL)
 	@$(VENV)/bin/python3 tools/sections.py $(EXE) -- \
 		$(VASM) $(VASMFLAGS) -o /dev/null $(SRC)
+
+# Disassemble the code. Uses the debug build, which has the same code as
+# out/iso but keeps the labels. Pipe it into less: make -s disasm | less
+disasm: $(DBG_EXE) | $(XDFTOOL)
+	@$(VENV)/bin/hunktool -A info $(DBG_EXE)
 
 clean:
 	rm -rf $(OUT)
