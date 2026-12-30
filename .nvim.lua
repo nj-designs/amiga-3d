@@ -48,6 +48,13 @@ local function m68k_buffer(buf)
 	-- would find commentstring empty
 	vim.bo[buf].commentstring = "; %s"
 
+	-- Tab inserts spaces to the next multiple of 8, the source's columns.
+	-- Runs after tabset's FileType autocmd, so it overrides its width of 2
+	vim.bo[buf].expandtab = true
+	vim.bo[buf].tabstop = 8
+	vim.bo[buf].shiftwidth = 8
+	vim.bo[buf].softtabstop = 8
+
 	-- m68k-lsp-server reports labels as "field" and macros as "function"
 	vim.keymap.set("n", "<leader>sf", function()
 		require("telescope.builtin").lsp_document_symbols({ symbols = { "function", "field" } })

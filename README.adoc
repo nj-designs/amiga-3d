@@ -22,6 +22,7 @@ toc::[]
 | Path | What it is
 
 | `src/main.s` | The game source.
+| `src/amiga-hw.i` | Custom chip register offsets (from `$dff000`), included by `main.s`.
 | `tools/` | Build helpers (`sections.py` for `make sections`).
 | `amiga/disk1/` | Files copied to the root of the boot floppy (`s/startup-sequence` runs `iso`).
 | `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
@@ -76,9 +77,18 @@ The floppy is an OFS disk named `disk1` with a boot block. It holds everything
 in `amiga/disk1/` plus the executable `iso`, which `s/startup-sequence` runs
 on boot.
 
-`make` rebuilds the disk when `src/main.s` or a file under `amiga/disk1/`
-changes. After *adding* a new file to `amiga/disk1/`, run `make -B` once,
-because the new file is older than the existing disk image.
+vasm runs with `-Isrc`, so includes are written without a path
+(`include "amiga-hw.i"`). Put new include files in `src/` with a `.i`
+extension: the Makefile then rebuilds when they change, Neovim gives them the
+`asm68k` filetype, and the language server skips them for diagnostics
+(`exclude` in `.m68krc.json`), because an include may not assemble on its
+own. Errors in an include are still reported when `main.s` is assembled,
+for example by `make`.
+
+`make` rebuilds the disk when `src/main.s`, an include file `src/*.i` or a
+file under `amiga/disk1/` changes. After *adding* a new file to
+`amiga/disk1/`, run `make -B` once, because the new file is older than the
+existing disk image.
 
 To look inside a disk image by hand:
 
@@ -110,7 +120,11 @@ vim.lsp.enable("m68k")
 
 `.m68krc.json` configures it for this project: 68000 only, Amiga hardware
 symbols, and vasm diagnostics using the bundled `vasm/vasmm68k_mot` with the
-same flags as the release build.
+same flags as the release build, including `-Isrc`. Its `format` block sets
+the formatter's style to match the source: lower case, colons on labels,
+and mnemonic, operand and comment columns at 8, 16 and 48, so formatting
+through the language server (for example conform.nvim on save) leaves the
+source unchanged.
 
 The `binPath` in `.m68krc.json` is relative, and the server resolves it from
 the directory Neovim was started in. *Start Neovim from the project root.*
