@@ -10,6 +10,8 @@
 ; ============================================================
 
         include "common/inc/amiga-hw.i"
+        include "common/inc/exec_lib.i"
+        include "common/inc/graphics_lib.i"
 
 ; --- bob routines (drawbob.s) ---
         xref    DrawBob,DrawTile,SetPalette
@@ -33,18 +35,18 @@ Start:
         movem.l d0-d7/a0-a6,-(sp)
         move.l  4.w,a6
         lea     GfxName,a1
-        jsr     -408(a6)                        ; OldOpenLibrary
+        CALLEXEC OldOpenLibrary
         move.l  d0,GfxBase
         beq     .exit
-        jsr     -132(a6)                        ; Forbid
+        CALLEXEC Forbid
         move.l  GfxBase,a6
-        move.l  34(a6),OldView                  ; gb_ActiView
+        move.l  gb_ActiView(a6),OldView
         sub.l   a1,a1
-        jsr     -222(a6)                        ; LoadView(NULL)
-        jsr     -270(a6)                        ; WaitTOF
-        jsr     -270(a6)
-        jsr     -456(a6)                        ; OwnBlitter
-        jsr     -228(a6)                        ; WaitBlit
+        CALLGRAF LoadView                       ; NULL: no view
+        CALLGRAF WaitTOF
+        CALLGRAF WaitTOF
+        CALLGRAF OwnBlitter
+        CALLGRAF WaitBlit
 
         lea     $dff000,a5
         move.w  INTENAR(a5),d0
@@ -63,20 +65,20 @@ Start:
         bsr     WaitVB
         move.w  #$7fff,DMACON(a5)
         move.l  GfxBase,a6
-        move.l  38(a6),COP1LC(a5)               ; gb_copinit
+        move.l  gb_copinit(a6),COP1LC(a5)
         move.w  d0,COPJMP1(a5)
         move.w  OldDma,DMACON(a5)
         move.w  #$7fff,INTREQ(a5)
         move.w  OldInt,INTENA(a5)
         move.l  OldView,a1
-        jsr     -222(a6)                        ; LoadView
-        jsr     -270(a6)                        ; WaitTOF
-        jsr     -270(a6)
-        jsr     -462(a6)                        ; DisownBlitter
+        CALLGRAF LoadView
+        CALLGRAF WaitTOF
+        CALLGRAF WaitTOF
+        CALLGRAF DisownBlitter
         move.l  a6,a1
         move.l  4.w,a6
-        jsr     -414(a6)                        ; CloseLibrary
-        jsr     -138(a6)                        ; Permit
+        CALLEXEC CloseLibrary
+        CALLEXEC Permit
 .exit:
         movem.l (sp)+,d0-d7/a0-a6
         moveq   #0,d0
@@ -141,7 +143,7 @@ WaitVB:
         section vars,data
 
 GfxName:
-        dc.b    "graphics.library",0
+        GRAFNAME
         even
 GfxBase:
         dc.l    0
