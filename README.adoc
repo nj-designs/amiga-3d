@@ -202,6 +202,23 @@ the directory Neovim was started in. *Start Neovim from the project root.*
 Started anywhere else, the server quietly falls back to its own
 WebAssembly copy of vasm.
 
+The server looks symbols up one assembly unit at a time: a source file, the
+files that include it, and everything those include. It does not link
+separately assembled files. In practice:
+
+* *Games don't see each other's symbols.* Two games can define the same
+  label; go-to-definition in a game's own files finds only that game's.
+* *Shared includes belong to every game that includes them.* Go-to-definition
+  inside a file under `src/inc/` on a symbol two games both define lists both
+  definitions to choose from. Assembling and linking are unaffected.
+* *`xref` is as far as go-to-definition goes.* On a symbol imported with
+  `xref`, it jumps to the `xref` line, not to the `xdef` in the other `.s`
+  file. Use workspace symbol search (Telescope `lsp_workspace_symbols`) to
+  find the definition; it lists matches from every game.
+* *Real duplicates are still caught by the tools.* The same label twice in
+  one file is a vasm error, shown in Neovim. Two `.s` files of one game
+  exporting the same symbol with `xdef` fail at link time in vlink.
+
 === Project settings (`.nvim.lua`)
 
 nvim-config-local loads `.nvim.lua` when Neovim starts in the project root.
