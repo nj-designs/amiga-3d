@@ -5,7 +5,7 @@
 # out/$(GAME_NAME)/. Also the name of the executable on the disk;
 # s/startup-sequence is generated to run it. Build another game with
 # make GAME_NAME=name
-GAME_NAME := iso
+GAME_NAME := jetman
 GAME_SRC_DIR := src/$(GAME_NAME)
 
 # Includes: -Isrc/inc for shared ones, named with their library
