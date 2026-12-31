@@ -1,17 +1,25 @@
 # Build the game with vasm, put it on a bootable floppy image and run it
 # in FS-UAE.
 
-# Name of the executable on the disk; s/startup-sequence is generated to run it
-EXE_NAME := iso
+# The game to build: its sources are in src/$(GAME_NAME)/ and its output in
+# out/$(GAME_NAME)/. Also the name of the executable on the disk;
+# s/startup-sequence is generated to run it. Build another game with
+# make GAME_NAME=name
+GAME_NAME := iso
+GAME_SRC_DIR := src/$(GAME_NAME)
 
-# Each src/*.s is assembled to an object, then vlink links the objects into
+# Includes: -Isrc/inc for shared ones, named with their library
+# (include "common/inc/amiga-hw.i"), and the game's own folder for its .i files
+INCFLAGS := -Isrc/inc -I$(GAME_SRC_DIR)
+
+# Each $(GAME_SRC_DIR)/*.s is assembled to an object, then vlink links the objects into
 # the executable. Share symbols between files with xdef (export) and xref
 # (import); -x makes any other undefined symbol an error at assembly time.
 # -kick1hunks and -kick1 keep the output loadable by Kickstart 1.3.
 VASM      := vasm/vasmm68k_mot
-VASMFLAGS := -Fhunk -kick1hunks -x -nosym -Isrc
+VASMFLAGS := -Fhunk -kick1hunks -x -nosym $(INCFLAGS)
 # Debug build: keep symbols and add SAS/C line debug hunks for uae-dap
-VASMFLAGS_DEBUG := -Fhunk -kick1hunks -x -linedebug -Isrc
+VASMFLAGS_DEBUG := -Fhunk -kick1hunks -x -linedebug $(INCFLAGS)
 
 VLINK      := vasm/vlink
 VLINKFLAGS := -bamigahunk -kick1 -s
@@ -23,16 +31,16 @@ VENV    := .venv
 XDFTOOL := $(VENV)/bin/xdftool
 
 # main.s comes first: the program starts at the first code section linked
-MAIN := src/main.s
-SRC  := $(MAIN) $(filter-out $(MAIN),$(wildcard src/*.s))
-INC  := $(wildcard src/*.i)
-OUT := out
+MAIN := $(GAME_SRC_DIR)/main.s
+SRC  := $(MAIN) $(filter-out $(MAIN),$(wildcard $(GAME_SRC_DIR)/*.s))
+INC  := $(wildcard $(GAME_SRC_DIR)/*.i) $(shell find src/inc -name '*.i' 2>/dev/null)
+OUT := out/$(GAME_NAME)
 DBG := $(OUT)/debug
-OBJ     := $(SRC:src/%.s=$(OUT)/obj/%.o)
-DBG_OBJ := $(SRC:src/%.s=$(DBG)/obj/%.o)
-EXE     := $(OUT)/$(EXE_NAME)
+OBJ     := $(SRC:$(GAME_SRC_DIR)/%.s=$(OUT)/obj/%.o)
+DBG_OBJ := $(SRC:$(GAME_SRC_DIR)/%.s=$(DBG)/obj/%.o)
+EXE     := $(OUT)/$(GAME_NAME)
 ADF     := $(OUT)/disk1.adf
-DBG_EXE := $(DBG)/$(EXE_NAME)
+DBG_EXE := $(DBG)/$(GAME_NAME)
 DBG_ADF := $(DBG)/disk1.adf
 # Generated, and written to the disk as s/startup-sequence
 STARTUP := $(OUT)/disk1/s/startup-sequence
@@ -45,7 +53,7 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f 2>/dev/null)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all debug run list sections disasm clean tools exe-name FORCE
+.PHONY: all debug run list sections disasm clean clean-all tools exe-name FORCE
 
 all: $(ADF)
 
@@ -56,10 +64,10 @@ $(OUT) $(DBG) $(OUT)/obj $(DBG)/obj $(dir $(STARTUP)):
 	mkdir -p $@
 
 # Every object depends on every include file: simple, and assembly is quick
-$(OUT)/obj/%.o: src/%.s $(INC) | $(OUT)/obj
+$(OUT)/obj/%.o: $(GAME_SRC_DIR)/%.s $(INC) | $(OUT)/obj
 	$(VASM) $(VASMFLAGS) -quiet -o $@ $<
 
-$(DBG)/obj/%.o: src/%.s $(INC) | $(DBG)/obj
+$(DBG)/obj/%.o: $(GAME_SRC_DIR)/%.s $(INC) | $(DBG)/obj
 	$(VASM) $(VASMFLAGS_DEBUG) -quiet -o $@ $<
 
 # Linking also writes a map of the sections, which make sections reads
@@ -70,15 +78,15 @@ $(DBG_EXE): $(DBG_OBJ)
 	$(VLINK) $(VLINKFLAGS_DEBUG) -M$@.map -o $@ $^
 
 # The startup-sequence runs the executable from the root of the disk. It is
-# rewritten only when EXE_NAME changes, so the disks are not rebuilt for nothing
+# rewritten only when GAME_NAME changes, so the disks are not rebuilt for nothing
 $(STARTUP): FORCE | $(dir $(STARTUP))
-	@echo '$(EXE_NAME)' | cmp -s - $@ || echo '$(EXE_NAME)' > $@
+	@echo '$(GAME_NAME)' | cmp -s - $@ || echo '$(GAME_NAME)' > $@
 
 FORCE:
 
-# out/disk1.adf from out/$(EXE_NAME), out/debug/disk1.adf from
-# out/debug/$(EXE_NAME). makedir s only if amiga/disk1 has no s/ of its own
-%/disk1.adf: %/$(EXE_NAME) $(STARTUP) $(DISK1_FILES) | $(XDFTOOL)
+# out/<game>/disk1.adf from out/<game>/<game>, and the same under
+# out/<game>/debug/. makedir s only if amiga/disk1 has no s/ of its own
+%/disk1.adf: %/$(GAME_NAME) $(STARTUP) $(DISK1_FILES) | $(XDFTOOL)
 	rm -f $@
 	$(XDFTOOL) $@ format disk1 + boot install \
 		$(foreach f,$(DISK1_TOP),+ write $(f)) \
@@ -92,8 +100,9 @@ $(XDFTOOL):
 	python3 -m venv $(VENV)
 	$(VENV)/bin/pip install amitools machine68k
 
+# The game's floppy overrides the one in $(FSUAE_CFG)
 run: $(ADF)
-	$(FSUAE) $(FSUAE_CFG)
+	$(FSUAE) $(FSUAE_CFG) --floppy_drive_0=$(ADF)
 
 # Show what is on the floppy image
 list: $(ADF)
@@ -108,9 +117,13 @@ sections: $(EXE) | $(XDFTOOL)
 disasm: $(DBG_EXE) | $(XDFTOOL)
 	@$(VENV)/bin/hunktool -A info $(DBG_EXE)
 
-# Print EXE_NAME (used by .nvim.lua for the debugger)
+# Print GAME_NAME (used by .nvim.lua for the debugger)
 exe-name:
-	@echo $(EXE_NAME)
+	@echo $(GAME_NAME)
 
+# Deletes this game's output; make clean-all deletes out/ for every game
 clean:
 	rm -rf $(OUT)
+
+clean-all:
+	rm -rf out

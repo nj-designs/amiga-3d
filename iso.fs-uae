@@ -1,5 +1,5 @@
 [config]
 amiga_model = A500
 kickstart_file = ./amiga/roms/kick13.rom
-floppy_drive_0 = ./out/disk1.adf
+floppy_drive_0 = ./out/iso/disk1.adf
 joystick_port_1 = keyboard

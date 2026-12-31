@@ -6,13 +6,18 @@ vim.filetype.add({ extension = { s = "asm68k", i = "asm68k", asm = "asm68k" } })
 local root = vim.fn.getcwd()
 local ok_dap, dap = pcall(require, "dap")
 
--- The executable's name, from EXE_NAME in the Makefile
+-- The game's name (and its executable's), from GAME_NAME in the Makefile
 local function exe_name()
 	local out = vim.fn.system({ "make", "-s", "--no-print-directory", "-C", root, "exe-name" })
 	if vim.v.shell_error ~= 0 then
 		return nil
 	end
 	return vim.trim(out)
+end
+
+-- The game's debug build: out/<game>/debug
+local function debug_dir()
+	return root .. "/out/" .. exe_name() .. "/debug"
 end
 
 if ok_dap then
@@ -26,29 +31,32 @@ if ok_dap then
 			name = "Debug (floppy, A500)",
 			type = "asm68k",
 			request = "launch",
-			-- build out/debug (line debug info) before every launch
+			-- build out/<game>/debug (line debug info) before every launch
 			program = function()
 				local out = vim.fn.system({ "make", "-C", root, "debug" })
 				if vim.v.shell_error ~= 0 then
 					vim.notify(out, vim.log.levels.ERROR)
 					return dap.ABORT
 				end
-				return root .. "/out/debug/" .. exe_name()
+				return debug_dir() .. "/" .. exe_name()
 			end,
 			-- the GDB server waits until a program run under this name starts
 			-- (cli_CommandName), so it must match what startup-sequence types:
-			-- EXE_NAME. uae-dap's default, "SYS:" .. program name, never matches
+			-- GAME_NAME. uae-dap's default, "SYS:" .. program name, never matches
 			-- and the session hangs
 			remoteProgram = function()
 				return exe_name()
 			end,
 			stopOnEntry = true,
 			emulatorType = "fs-uae",
-			-- passing an .adf stops uae-dap mounting a hard drive
+			-- passing an .adf stops uae-dap mounting a hard drive. nvim-dap
+			-- calls functions in a configuration when a session starts
 			emulatorArgs = {
 				"--amiga_model=A500",
 				"--kickstart_file=" .. root .. "/amiga/roms/kick13.rom",
-				"--floppy_drive_0=" .. root .. "/out/debug/disk1.adf",
+				function()
+					return "--floppy_drive_0=" .. debug_dir() .. "/disk1.adf"
+				end,
 				"--joystick_port_1=keyboard",
 				"--automatic_input_grab=0",
 			},

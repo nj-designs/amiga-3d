@@ -13,7 +13,7 @@
 ; Keep all world coordinates even, so (x+y)/2 stays exact.
 ; ============================================================
 
-        include "amiga-hw.i"
+        include "common/inc/amiga-hw.i"
 
 
 ; --- screen ---

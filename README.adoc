@@ -21,18 +21,20 @@ toc::[]
 |===
 | Path | What it is
 
-| `src/main.s` | The game's main source file, where the program starts.
-| `src/*.s` | Further source files, each assembled separately and linked with `main.s`.
-| `src/amiga-hw.i` | Custom chip register offsets (from `$dff000`), included by `main.s`.
+| `src/<game>/` | One folder per game. The isometric engine is `src/iso/`.
+| `src/<game>/main.s` | The game's main source file, where the program starts.
+| `src/<game>/*.s` | Further source files, each assembled separately and linked with `main.s`. Any `.i` files here are the game's own includes.
+| `src/inc/` | Include files shared by all games, one library per folder.
+| `src/inc/common/inc/amiga-hw.i` | Custom chip register offsets (from `$dff000`).
 | `tools/` | Build helpers (`sections.py` for `make sections`).
-| `amiga/disk1/` | Optional: files to copy to the root of the boot floppy. Create it when you need it.
+| `amiga/disk1/` | Optional: files to copy to the root of every game's boot floppy. Create it when you need it.
 | `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
 | `vasm/` | The vasm assembler (`vasmm68k_mot`), vlink and vobjdump, with their manuals.
 | `Makefile` | Build, run, list and debug targets.
-| `iso.fs-uae` | FS-UAE configuration for `make run`.
+| `iso.fs-uae` | FS-UAE configuration for `make run`. `make run` replaces its floppy with the game being built.
 | `.m68krc.json` | Settings for the m68k language server.
 | `.nvim.lua` | Project Neovim settings: filetype, symbol picker, debugger.
-| `out/` | Build output. Ignored by git.
+| `out/<game>/` | Build output, one folder per game. Ignored by git.
 |===
 
 == Requirements
@@ -60,18 +62,22 @@ For debugging you also need:
 
 == Building and running
 
+The commands and paths here use the default game, `iso`; see <<Games>> for
+others.
+
 [cols="1,3"]
 |===
 | Command | What it does
 
-| `make` | Assembles each `src/*.s` to an object in `out/obj/`, links them into `out/iso` and builds the bootable floppy `out/disk1.adf`.
-| `make run` | Builds if needed, then starts FS-UAE with `iso.fs-uae`.
-| `make list` | Lists the files on `out/disk1.adf`.
-| `make sections` | Shows each section of `out/iso`: hunk type, chip or any memory, size and how much each source file adds, with chip and any memory totals.
+| `make` | Assembles each `src/iso/*.s` to an object in `out/iso/obj/`, links them into `out/iso/iso` and builds the bootable floppy `out/iso/disk1.adf`.
+| `make run` | Builds if needed, then starts FS-UAE with `iso.fs-uae` and the game's floppy.
+| `make list` | Lists the files on `out/iso/disk1.adf`.
+| `make sections` | Shows each section of `out/iso/iso`: hunk type, chip or any memory, size and how much each source file adds, with chip and any memory totals.
 | `make disasm` | Disassembles the code, with labels and relocations. Pipe it into `less`: `make -s disasm \| less`.
-| `make debug` | Builds a debug floppy, `out/debug/disk1.adf` (see <<Debugging>>).
-| `make exe-name` | Prints the executable's name, `EXE_NAME`.
-| `make clean` | Deletes `out/`.
+| `make debug` | Builds a debug floppy, `out/iso/debug/disk1.adf` (see <<Debugging>>).
+| `make exe-name` | Prints the game's name, `GAME_NAME`.
+| `make clean` | Deletes the game's output, `out/iso/`.
+| `make clean-all` | Deletes `out/`, for every game.
 | `make tools` | Creates `.venv/` with amitools. Not normally needed; the first build does it.
 |===
 
@@ -79,36 +85,43 @@ The floppy is an OFS disk named `disk1` with a boot block. It holds the
 executable, everything in `amiga/disk1/` if that folder exists, and an
 `s/startup-sequence` that runs the executable on boot.
 
-The executable is called `iso`, set by `EXE_NAME` at the top of the
-`Makefile`. `make` generates the startup-sequence from it, as
-`out/disk1/s/startup-sequence`, so the name lives in one place. To rename the
-game, change `EXE_NAME`; the debugger in `.nvim.lua` asks the Makefile for it
-(`make exe-name`). You can also try another name for one build:
-`make EXE_NAME=game`. Don't add your own `amiga/disk1/s/startup-sequence`: it
-would clash with the generated one.
-
-`make` rebuilds the disk when a `src/*.s` file, an include file `src/*.i` or
-a file under `amiga/disk1/` changes. After adding a new `.s` file, run
-`make` as usual: the Makefile picks it up. After *adding* a new file to
-`amiga/disk1/`, run `make -B` once, because the new file is older than the
-existing disk image.
+`make` rebuilds the disk when one of the game's `.s` or `.i` files, an
+include file under `src/inc/` or a file under `amiga/disk1/` changes. After
+adding a new `.s` file, run `make` as usual: the Makefile picks it up. After
+*adding* a new file to `amiga/disk1/`, run `make -B` once, because the new
+file is older than the existing disk image.
 
 To look inside a disk image by hand:
 
 [source,sh]
 ----
-.venv/bin/xdftool out/disk1.adf list
-.venv/bin/xdftool out/disk1.adf type s/startup-sequence
-.venv/bin/xdftool out/disk1.adf boot show
+.venv/bin/xdftool out/iso/disk1.adf list
+.venv/bin/xdftool out/iso/disk1.adf type s/startup-sequence
+.venv/bin/xdftool out/iso/disk1.adf boot show
 ----
+
+=== Games
+
+The game to build is set by `GAME_NAME` at the top of the `Makefile`, `iso`
+by default. Every target works on that game. Its sources are in
+`src/<game>/`, its output in `out/<game>/`, and the executable on its floppy
+has the same name. Build or run another game for one command with
+`make GAME_NAME=name`, for example `make GAME_NAME=demo run`. To add a game,
+create `src/<name>/main.s`.
+
+`make` generates the startup-sequence from the name, as
+`out/<game>/disk1/s/startup-sequence`, so the name lives in one place. The
+debugger in `.nvim.lua` asks the Makefile for it (`make exe-name`), so it
+always debugs the game set in the `Makefile`. Don't add your own
+`amiga/disk1/s/startup-sequence`: it would clash with the generated one.
 
 === Source files
 
-Every `src/*.s` file is assembled on its own by vasm into an object file
+Every `.s` file in the game's folder is assembled on its own by vasm into an object file
 (`-Fhunk`), and vlink links the objects into the executable. `main.s` is
 always linked first, because the program starts at the first code section.
 Sections with the same name, such as `code` or `chipdata`, are merged across
-files. Linking also writes a map, `out/iso.map`, showing where each file's
+files. Linking also writes a map, `out/iso/iso.map`, showing where each file's
 sections ended up.
 
 A symbol is private to its file unless it is shared. Export it with `xdef`
@@ -137,9 +150,19 @@ include file instead.
 Both tools run with Kickstart 1.x compatibility (`-kick1hunks` for vasm,
 `-kick1` for vlink).
 
-vasm runs with `-Isrc`, so includes are written without a path
-(`include "amiga-hw.i"`). Put new include files in `src/` with a `.i`
-extension: the Makefile then rebuilds when they change, Neovim gives them the
+=== Include files
+
+vasm runs with `-Isrc/inc` and `-Isrc/<game>`. Shared includes are named
+with their library folder:
+
+[source,asm]
+----
+        include "common/inc/amiga-hw.i"
+----
+
+A game's own includes live in its folder and are named without a path
+(`include "level.i"`). Give include files a `.i` extension: the Makefile then
+rebuilds when they change, Neovim gives them the
 `asm68k` filetype, and the language server skips them for diagnostics
 (`exclude` in `.m68krc.json`), because an include may not assemble on its
 own. Errors in an include are still reported when a source that includes
@@ -167,8 +190,9 @@ vim.lsp.enable("m68k")
 
 `.m68krc.json` configures it for this project: 68000 only, Amiga hardware
 symbols, and vasm diagnostics using the bundled `vasm/vasmm68k_mot` with the
-same flags as the release objects, including `-Fhunk`, `-x` and `-Isrc`. Its `format` block sets
-the formatter's style to match the source: lower case, colons on labels,
+same flags as the release objects, including `-Fhunk`, `-x` and `-Isrc/inc`.
+It needs no `-I` for a game's own includes: vasm also looks in the folder of
+the file being assembled. Its `format` block sets the formatter's style to match the source: lower case, colons on labels,
 and mnemonic, operand and comment columns at 8, 16 and 48, so formatting
 through the language server (for example conform.nvim on save) leaves the
 source unchanged.
@@ -188,9 +212,9 @@ Set it up with `lookup_parents = true`:
 require("config-local").setup({ lookup_parents = true })
 ----
 
-Without it, `nvim src/main.s` silently skips `.nvim.lua`: config-local looks
-in the directory of the file being opened (`src/`), not the one Neovim was
-started in. `.nvim.lua`:
+Without it, `nvim src/iso/main.s` silently skips `.nvim.lua`: config-local
+looks in the directory of the file being opened (`src/iso/`), not the one
+Neovim was started in. `.nvim.lua`:
 
 * opens `.s`, `.i` and `.asm` files as `asm68k`, which the language server
   needs;
@@ -205,20 +229,22 @@ Neovim keeps using the old version or none at all.
 
 == Debugging
 
-Debugging is at source level: breakpoints on lines of `src/main.s`, stepping,
+Debugging is at source level: breakpoints on lines of the game's sources, stepping,
 and views of registers, symbols, memory and the custom chips. It uses
 https://github.com/grahambates/uae-dap[uae-dap] through nvim-dap.
 
 === Starting a session
 
-. Open `src/main.s` in Neovim, started from the project root.
+. Open the game's source, for example `src/iso/main.s`, in Neovim, started
+  from the project root.
 . Optionally set breakpoints with `F9`.
 . Press `F5`.
 
 `F5` runs `make debug` first, then starts uae-dap's FS-UAE booting
-`out/debug/disk1.adf` on an A500 with Kickstart 1.3. The emulator window
-opens, the floppy boots, and execution pauses at the start of `Start` as soon
-as `iso` runs. Press `F5` again to continue to the next breakpoint.
+`out/<game>/debug/disk1.adf` on an A500 with Kickstart 1.3. The game is the
+one `GAME_NAME` in the `Makefile` sets; to debug another, change it there.
+The emulator window opens, the floppy boots, and execution pauses at the
+start of `Start` as soon as the game runs. Press `F5` again to continue to the next breakpoint.
 
 [cols="1,3"]
 |===
@@ -258,23 +284,23 @@ watches, REPL and console. `<leader>du` shows or hides the panels;
 
 === The debug build
 
-`make debug` assembles to `out/debug/obj/` without `-nosym` and with
+`make debug` assembles to `out/iso/debug/obj/` without `-nosym` and with
 `-linedebug`, and links without vlink's `-s` (strip symbols), so
-`out/debug/iso` keeps labels and the SAS/C-style line debug information
-uae-dap needs to map addresses back to source lines in every file. It goes on its own floppy,
-`out/debug/disk1.adf`, so release builds (`out/iso`, about 4.5 KB) are not
-affected.
+`out/iso/debug/iso` keeps labels and the SAS/C-style line debug information
+uae-dap needs to map addresses back to source lines in every file. It goes on
+its own floppy, `out/iso/debug/disk1.adf`, so release builds
+(`out/iso/iso`, about 4.5 KB) are not affected.
 
 === Things to know
 
 * *Breakpoints go on instruction lines,* not on lines that only hold a label.
   `Start:` holds no code; put the breakpoint on the `movem.l` below it, or
   rely on the automatic stop at entry.
-* *The debugger waits for a program called `EXE_NAME`.* uae-dap's FS-UAE
+* *The debugger waits for a program called `GAME_NAME`.* uae-dap's FS-UAE
   only starts serving the debugger when a program run under the name in
   `remoteProgram` starts, compared with the command name exactly as
   `startup-sequence` typed it. `.nvim.lua` sets `remoteProgram` to
-  `EXE_NAME`, read from the Makefile with `make exe-name`, which is what the
+  `GAME_NAME`, read from the Makefile with `make exe-name`, which is what the
   generated startup-sequence types. uae-dap's default, `SYS:` followed by the
   name, never matches.
 
@@ -289,7 +315,7 @@ with no file and open it from there.
 The debugger never caught the game starting. Check that Neovim is using the
 current `.nvim.lua` (restart and `:ConfigLocalTrust .nvim.lua`), and that
 `make exe-name` prints the command in the disk's startup-sequence
-(`.venv/bin/xdftool out/debug/disk1.adf type s/startup-sequence`).
+(`.venv/bin/xdftool out/iso/debug/disk1.adf type s/startup-sequence`).
 
 `error while loading shared libraries: libSDL2_ttf-2.0.so.0`::
 Install SDL2_ttf: `sudo apt install libsdl2-ttf-2.0-0`.
