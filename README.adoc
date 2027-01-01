@@ -26,6 +26,8 @@ toc::[]
 | `src/<game>/*.s` | Further source files, each assembled separately and linked with `main.s`. Any `.i` files here are the game's own includes.
 | `src/inc/` | Include files shared by all games, one library per folder.
 | `src/inc/common/inc/amiga-hw.i` | Custom chip register offsets (from `$dff000`).
+| `assets/png/` | Jetman's sprites, one PNG each, in a folder per category.
+| `assets/convert.py` | Turns the PNGs into `src/jetman/bobs.bin` and `bobs.i` (`make assets`).
 | `tools/` | Build helpers (`sections.py` for `make sections`).
 | `amiga/disk1/` | Optional: files to copy to the root of every game's boot floppy. Create it when you need it.
 | `amiga/roms/` | Your Kickstart ROM goes here. Ignored by git, never committed.
@@ -75,6 +77,7 @@ others.
 | `make sections` | Shows each section of `out/iso/iso`: hunk type, chip or any memory, size and how much each source file adds, with chip and any memory totals.
 | `make disasm` | Disassembles the code, with labels and relocations. Pipe it into `less`: `make -s disasm \| less`.
 | `make debug` | Builds a debug floppy, `out/iso/debug/disk1.adf` (see <<Debugging>>).
+| `make assets` | Regenerates `src/jetman/bobs.bin` and `bobs.i` from `assets/png/`. Run it after editing a PNG and commit both files. Needs Python with Pillow and numpy. It also writes preview sheets, `assets/page1.iff` and `page2.iff`, which git ignores.
 | `make exe-name` | Prints the game's name, `GAME_NAME`.
 | `make clean` | Deletes the game's output, `out/iso/`.
 | `make clean-all` | Deletes `out/`, for every game.

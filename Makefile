@@ -53,7 +53,7 @@ DISK1_FILES := $(shell find $(DISK1_DIR) -type f 2>/dev/null)
 FSUAE     := fs-uae
 FSUAE_CFG := iso.fs-uae
 
-.PHONY: all debug run list sections disasm clean clean-all tools exe-name FORCE
+.PHONY: all debug run list sections disasm clean clean-all tools exe-name assets FORCE
 
 all: $(ADF)
 
@@ -116,6 +116,11 @@ sections: $(EXE) | $(XDFTOOL)
 # out/iso but keeps the labels. Pipe it into less: make -s disasm | less
 disasm: $(DBG_EXE) | $(XDFTOOL)
 	@$(VENV)/bin/hunktool -A info $(DBG_EXE)
+
+# Regenerate jetman's bobs.bin and bobs.i from assets/png/ (needs Pillow and
+# numpy). Not part of the build: run it after editing a PNG, then commit both.
+assets:
+	python3 assets/convert.py src/jetman
 
 # Print GAME_NAME (used by .nvim.lua for the debugger)
 exe-name:
