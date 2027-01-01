@@ -172,6 +172,31 @@ own. Errors in an include are still reported when a source that includes
 it is assembled, for example by `make`. Each object depends on every include
 file, so changing one reassembles all the sources.
 
+=== Calling convention
+
+Routines pass arguments and results in registers:
+
+[cols="1,3"]
+|===
+| Registers | Use
+
+| d0–d3 | Value arguments. Scratch: a routine may change them.
+| a0–a1 | Pointer arguments. Scratch.
+| d4–d7, a2–a4 | Saved: a routine that changes them restores them before it returns.
+| a5 | Always `$dff000`, the custom chip base. Never changed.
+| a6 | Saved. Holds a library base for AmigaOS calls (`CALLEXEC`, `CALLGRAF`), so a routine that loads one restores a6 afterwards.
+| a7 | The stack pointer.
+|===
+
+Results come back in d0 (a value) or a0 (a pointer), with d1 or a1 for a
+second one. A routine with more than four value arguments, or more than two
+pointers, takes the rest on the stack; the caller removes them after the
+call. Keep anything needed after a call in d4–d7 or a2–a4.
+
+This fits AmigaOS, whose library calls change only d0, d1, a0 and a1. For
+example, `DrawBob` takes x in d0, y in d1, the BOB number in d2 and the
+screen in a1.
+
 === Controls
 
 * *Joystick (port 2):* moves. FS-UAE maps it to the keyboard, so use the
