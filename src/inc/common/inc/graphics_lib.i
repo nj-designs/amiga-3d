@@ -103,8 +103,9 @@ _LVOBltMaskBitMapRastPort equ -636
 _LVOAttemptLockLayerRom equ -654
 
 ; GfxBase fields (struct GfxBase, after its 34-byte Library header)
-gb_ActiView equ 34                              ; the View on display
-gb_copinit equ  38                              ; the system's startup copper list
+                rsset   34                      ; skip the Library header
+gb_ActiView:    rs.l    1                       ; 34: the View on display
+gb_copinit:     rs.l    1                       ; 38: the system's startup copper list
 
 CALLGRAF macro
         jsr     _LVO\1(a6)
