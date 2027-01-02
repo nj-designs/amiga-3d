@@ -8,9 +8,23 @@
 SCR_ROW		equ	40
 SCR_LINE	equ	160
 
+; BobTable entry (bobs.i, written by assets/convert.py)
+		rsreset
+bt_gfx:		rs.l	1	; offset of the graphics in BobData
+bt_mask:	rs.l	1	; offset of the mask, -1 = none (terrain)
+bt_words:	rs.w	1	; width in words
+bt_height:	rs.w	1	; height in lines
+bt_xoff:	rs.w	1	; x and y margins trimmed off the sprite
+bt_yoff:	rs.w	1
+bt_SIZEOF:	rs.b	0
+
 		xdef	DrawBob,DrawTile,SetPalette
 
 		section	bobcode,code
+
+	ifne	bt_SIZEOF-16		; after a section: vasm skips fail before one
+	fail	"BobTable entries are indexed with lsl.w #4"
+	endc
 
 ; DrawBob - masked, any x position
 ; in: d0.w=x  d1.w=y  d2.w=BOB_ number  a1=screen (chip)  a5=$dff000
@@ -18,14 +32,14 @@ SCR_LINE	equ	160
 DrawBob:
 	movem.l	d0-d4/a0-a3,-(sp)
 	lea	BobTable,a0
-	lsl.w	#4,d2
+	lsl.w	#4,d2			; * bt_SIZEOF
 	adda.w	d2,a0
 	lea	BobData,a2
 	movea.l	a2,a3
-	adda.l	(a0),a2			; gfx
-	adda.l	4(a0),a3		; mask
-	add.w	12(a0),d0		; put back the trimmed margin
-	add.w	14(a0),d1
+	adda.l	bt_gfx(a0),a2
+	adda.l	bt_mask(a0),a3
+	add.w	bt_xoff(a0),d0		; put back the trimmed margin
+	add.w	bt_yoff(a0),d1
 	mulu	#SCR_LINE,d1
 	adda.l	d1,a1
 	move.w	d0,d2
@@ -36,12 +50,12 @@ DrawBob:
 	ror.w	#4,d2			; shift into bits 12-15
 	move.w	d2,d3
 	or.w	#$0fca,d2		; use A,B,C,D: D = mask ? gfx : screen
-	move.w	8(a0),d4
+	move.w	bt_words(a0),d4
 	addq.w	#1,d4			; one extra word for the shift
 	move.w	#SCR_ROW,d1
 	sub.w	d4,d1
 	sub.w	d4,d1			; screen modulo
-	move.w	10(a0),d0
+	move.w	bt_height(a0),d0
 	lsl.w	#8,d0			; (height*4)<<6
 	or.w	d4,d0
 	tst.w	2(a5)			; early Agnus busy-bit workaround
@@ -68,19 +82,19 @@ DB_wait:
 DrawTile:
 	movem.l	d0-d4/a0-a2,-(sp)
 	lea	BobTable,a0
-	lsl.w	#4,d2
+	lsl.w	#4,d2			; * bt_SIZEOF
 	adda.w	d2,a0
 	lea	BobData,a2
-	adda.l	(a0),a2
+	adda.l	bt_gfx(a0),a2
 	mulu	#SCR_LINE,d1
 	adda.l	d1,a1
 	lsr.w	#3,d0
 	adda.w	d0,a1
-	move.w	8(a0),d4
+	move.w	bt_words(a0),d4
 	move.w	#SCR_ROW,d1
 	sub.w	d4,d1
 	sub.w	d4,d1
-	move.w	10(a0),d0
+	move.w	bt_height(a0),d0
 	lsl.w	#8,d0
 	or.w	d4,d0
 	tst.w	2(a5)
